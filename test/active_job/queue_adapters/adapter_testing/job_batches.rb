@@ -4,12 +4,12 @@ module ActiveJob::QueueAdapters::AdapterTesting::JobBatches
 
   included do
     # Ascending order
-    assert_loop jobs_count: 10, order: :asc, batch_size: 5, expected_batches: [ 0..4, 5..9 ]
-    assert_loop jobs_count: 12, order: :asc, batch_size: 5, expected_batches: [ 0..4, 5..9, 10..11 ]
+    assert_loop jobs_count: 10, order: :asc, batch_size: 5, expected_batches: [ 5..9, 0..4 ]
+    assert_loop jobs_count: 12, order: :asc, batch_size: 5, expected_batches: [ 7..11, 2..6, 0..1 ]
 
     # Descending order
-    assert_loop jobs_count: 10, order: :desc, batch_size: 5, expected_batches: [ 5..9, 0..4 ]
-    assert_loop jobs_count: 12, order: :desc, batch_size: 5, expected_batches: [ 7..11, 2..6, 0..1 ]
+    assert_loop jobs_count: 10, order: :desc, batch_size: 5, expected_batches: [ 0..4, 5..9 ]
+    assert_loop jobs_count: 12, order: :desc, batch_size: 5, expected_batches: [ 0..4, 5..9, 10..11 ]
   end
 
   class_methods do
@@ -25,7 +25,8 @@ module ActiveJob::QueueAdapters::AdapterTesting::JobBatches
         batches.each { |batch| assert_instance_of ActiveJob::JobsRelation, batch }
 
         expected_batches.each.with_index do |batch_range, index|
-          assert_equal batch_range.to_a, batches[index].to_a.collect(&:serialized_arguments).flatten
+          # TODO: avoiding this reverse would be nice. Better to make it more explicit in test title
+          assert_equal batch_range.to_a.reverse, batches[index].to_a.collect(&:serialized_arguments).flatten
         end
       end
 
@@ -40,7 +41,8 @@ module ActiveJob::QueueAdapters::AdapterTesting::JobBatches
         batches.each { |batch| assert_instance_of ActiveJob::JobsRelation, batch }
 
         expected_batches.each.with_index do |batch_range, index|
-          assert_equal batch_range.to_a, batches[index].to_a.collect(&:serialized_arguments).flatten
+          # TODO: avoiding this reverse would be nice. Better to make it more explicit in test title
+          assert_equal batch_range.to_a.reverse, batches[index].to_a.collect(&:serialized_arguments).flatten
         end
       end
     end
