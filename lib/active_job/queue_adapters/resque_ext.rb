@@ -140,10 +140,20 @@ module ActiveJob::QueueAdapters::ResqueExt
       end
 
       def discard(job)
+        job_class = job.arguments.dig(0, "job_class")
+        pos = 15-job.position - 1
+        puts "Discarding #{job_class} at position #{pos}"
+
+        current_jobs = redis.lrange(queue_redis_key, 0, -1)
+        puts "Current jobs: " + current_jobs.map.with_index { |j, i| "#{JSON.parse(j).dig('payload', 'args', 0, 'job_class')}:#{i}" }.join(", ")
+
         redis.multi do |multi|
           multi.lset(queue_redis_key, job.position, SENTINEL)
           multi.lrem(queue_redis_key, 1, SENTINEL)
         end
+
+        updated_jobs = redis.lrange(queue_redis_key, 0, -1)
+        puts "Updated jobs: " + updated_jobs.map.with_index { |j, i| "#{JSON.parse(j).dig('payload', 'args', 0, 'job_class')}:#{i}" }.join(", ")
       rescue Redis::CommandError => error
         handle_resque_job_error(job, error)
       end
@@ -173,9 +183,16 @@ module ActiveJob::QueueAdapters::ResqueExt
           end
         end
 
+        # def fetch_failed_resque_jobs
+        #   Array.wrap(Resque::Failure.all(jobs_relation.offset_value, jobs_relation.limit_value).reverse)
+        # end
         def fetch_failed_resque_jobs
-          Array.wrap(Resque::Failure.all(jobs_relation.offset_value, jobs_relation.limit_value))
+          new_offset = failed_jobs_count - jobs_relation.offset_value - jobs_relation.limit_value
+          Array.wrap(Resque::Failure.all(new_offset, jobs_relation.limit_value)).reverse
         end
+        # def fetch_failed_resque_jobs
+        #   Array.wrap(Resque::Failure.all(jobs_relation.offset_value, jobs_relation.limit_value))
+        # end
 
         def fetch_queue_resque_jobs
           unless jobs_relation.queue_name.present?
