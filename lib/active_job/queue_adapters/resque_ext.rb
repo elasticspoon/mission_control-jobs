@@ -115,7 +115,11 @@ module ActiveJob::QueueAdapters::ResqueExt
       end
 
       def all
-        @all ||= fetch_resque_jobs.collect.with_index { |resque_job, index| deserialize_resque_job(resque_job, index) if resque_job.is_a?(Hash) }.compact
+        @all ||= fetch_resque_jobs
+        .filter_map
+        .with_index do |resque_job, index|
+          deserialize_resque_job(resque_job, index) if resque_job.is_a?(Hash)
+        end
       end
 
       def retry_all
@@ -142,7 +146,7 @@ module ActiveJob::QueueAdapters::ResqueExt
       def discard(job)
         job_class = job.arguments.dig(0, "job_class")
         pos = 15-job.position - 1
-        puts "Discarding #{job_class} at position #{pos}"
+        puts "Discarding #{job_class} at job_pos: #{job.position} position #{pos}"
 
         current_jobs = redis.lrange(queue_redis_key, 0, -1)
         puts "Current jobs: " + current_jobs.map.with_index { |j, i| "#{JSON.parse(j).dig('payload', 'args', 0, 'job_class')}:#{i}" }.join(", ")
@@ -188,7 +192,7 @@ module ActiveJob::QueueAdapters::ResqueExt
         # end
         def fetch_failed_resque_jobs
           new_offset = failed_jobs_count - jobs_relation.offset_value - jobs_relation.limit_value
-          Array.wrap(Resque::Failure.all(new_offset, jobs_relation.limit_value)).reverse
+          Array.wrap(Resque::Failure.all(new_offset, jobs_relation.limit_value))
         end
         # def fetch_failed_resque_jobs
         #   Array.wrap(Resque::Failure.all(jobs_relation.offset_value, jobs_relation.limit_value))
